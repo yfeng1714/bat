@@ -57,9 +57,6 @@ struct Attributes {
     /// REGEX: `\^[()][AB0-3]`
     charset: String,
 
-    /// A buffer for unknown sequences.
-    unknown_buffer: String,
-
     /// ON:  ^[1m
     /// OFF: ^[22m
     bold: String,
@@ -113,7 +110,6 @@ impl Attributes {
             background: "".to_owned(),
             underlined: "".to_owned(),
             charset: "".to_owned(),
-            unknown_buffer: "".to_owned(),
             bold: "".to_owned(),
             dim: "".to_owned(),
             underline: "".to_owned(),
@@ -133,7 +129,7 @@ impl Attributes {
         use EscapeSequence::*;
         match sequence {
             Text(_) => return false,
-            Unknown(_) => { /* defer to update_with_unsupported */ }
+            Unknown(_) => { /* unsupported */ }
             OSC {
                 raw_sequence,
                 command,
@@ -144,7 +140,7 @@ impl Attributes {
                 if command.starts_with("8;") && !terminator.is_empty() {
                     return self.update_with_hyperlink(command, raw_sequence);
                 }
-                /* defer to update_with_unsupported */
+                /* unsupported */
             }
             CSI {
                 final_byte,
@@ -155,7 +151,7 @@ impl Attributes {
                     "m" => return self.update_with_sgr(parameters),
                     _ => {
                         // NOTE(eth-p): We might want to ignore these, since they involve cursor or buffer manipulation.
-                        /* defer to update_with_unsupported */
+                        /* unsupported */
                     }
                 }
             }
@@ -164,12 +160,12 @@ impl Attributes {
                 match iter.next() {
                     Some('(') => return self.update_with_charset('(', iter),
                     Some(')') => return self.update_with_charset(')', iter),
-                    _ => { /* defer to update_with_unsupported */ }
+                    _ => { /* unsupported */ }
                 }
             }
         }
 
-        self.update_with_unsupported(sequence.raw())
+        false
     }
 
     fn sgr_reset(&mut self) {
@@ -302,11 +298,6 @@ impl Attributes {
         }
 
         true
-    }
-
-    fn update_with_unsupported(&mut self, sequence: &str) -> bool {
-        self.unknown_buffer.push_str(sequence);
-        false
     }
 
     fn update_with_hyperlink(&mut self, command: &str, sequence: &str) -> bool {
